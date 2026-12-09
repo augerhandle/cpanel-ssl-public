@@ -8,6 +8,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WRAPPER = PROJECT_ROOT / "bin" / "certbot_ssl.sh"
+MANUAL_ISSUER = PROJECT_ROOT / "bin" / "certbot_issue_new_cert.sh"
 CERT_NAME = "augerhandle-production"
 DOMAIN = "augerhandle.net"
 
@@ -64,6 +65,45 @@ class TestCertbotSslWrapper(unittest.TestCase):
 
     def _certbot_args(self) -> list[str]:
         return json.loads(self.args_path.read_text().splitlines()[-1])
+
+    def _run_manual_issuer(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(MANUAL_ISSUER), *args],
+            cwd=self.temp_path,
+            env=self.environment,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_manual_issuer_requires_one_nonempty_lineage_name(self) -> None:
+        for args in ((), ("",), ("first", "second"), ("name\nother",)):
+            with self.subTest(args=args):
+                result = self._run_manual_issuer(*args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Usage:", result.stderr)
+                self.assertFalse(self.args_path.exists())
+
+    @unittest.skipUnless(os.geteuid() == 0, "manual issuer requires root")
+    def test_manual_issuer_passes_selected_lineage_to_certbot(self) -> None:
+        result = self._run_manual_issuer("new lineage")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        args = self._certbot_args()
+        self.assertEqual(args[args.index("--cert-name") + 1], "new lineage")
+        self.assertEqual(args[args.index("--elliptic-curve") + 1], "secp384r1")
+        self.assertNotIn("--deploy-hook", args)
+
+    @unittest.skipUnless(os.geteuid() == 0, "manual issuer requires root")
+    def test_manual_issuer_refuses_selected_existing_lineage(self) -> None:
+        self.environment["FAKE_CERTIFICATES_OUTPUT"] = (
+            "  Certificate Name: new lineage\n"
+        )
+        result = self._run_manual_issuer("new lineage")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("already exists", result.stderr)
+        self.assertFalse(self.args_path.exists())
 
     def test_issue_uses_production_dns_hooks_and_named_lineage(self) -> None:
         self.environment["FAKE_CERTIFICATES_OUTPUT"] = (

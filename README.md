@@ -61,6 +61,13 @@ This targets only `augerhandle-production`; it does not force renewal. Certbot
 decides whether the lineage is due. If it renews successfully, the deploy hook
 installs the renewed certificate. This project does not schedule renewals.
 
+For a separate P-384 lineage, the one-off helper
+`sudo ./bin/certbot_issue_new_cert.sh augerhandle-prod384` uses Certbot's
+interactive manual DNS challenge. It requires one new lineage name and
+refuses to reuse an existing lineage. Add the requested TXT records and remove
+them after Certbot finishes. It does not install the certificate on cPanel, and
+the existing wrapper does not renew this new lineage.
+
 The wrapper prints the path for project hook and cPanel logs. By default, logs
 are written to:
 

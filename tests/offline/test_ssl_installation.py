@@ -18,11 +18,11 @@ class TestSslInstallation(unittest.TestCase):
             result = install_ssl_from_lineage(
                 client=client,
                 domain="augerhandle.net",
-                lineage_dir="/tmp/certbot/live/augerhandle-production",
+                lineage_dir="/tmp/certbot/live/test-lineage",
             )
 
         self.assertIs(result, expected)
-        load_bundle.assert_called_once_with("/tmp/certbot/live/augerhandle-production")
+        load_bundle.assert_called_once_with("/tmp/certbot/live/test-lineage")
         client.install_ssl_certificate.assert_called_once_with(
             domain="augerhandle.net",
             bundle=bundle,

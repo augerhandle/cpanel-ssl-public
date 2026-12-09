@@ -18,7 +18,7 @@ class TestCertbotDeployHook(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "RENEWED_LINEAGE": "/tmp/certbot/live/augerhandle-production",
+                    "RENEWED_LINEAGE": "/tmp/certbot/live/test-lineage",
                     "CPANEL_DOMAIN": "augerhandle.net",
                 },
                 clear=True,
@@ -37,7 +37,7 @@ class TestCertbotDeployHook(unittest.TestCase):
         install.assert_called_once_with(
             client=client,
             domain="augerhandle.net",
-            lineage_dir="/tmp/certbot/live/augerhandle-production",
+            lineage_dir="/tmp/certbot/live/test-lineage",
         )
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("SSL installation completed", stderr.getvalue())

@@ -7,9 +7,9 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-WRAPPER = PROJECT_ROOT / "bin" / "certbot_ssl.sh"
+WRAPPER = PROJECT_ROOT / "bin" / "certbox_renew_ssl.sh"
 MANUAL_ISSUER = PROJECT_ROOT / "bin" / "certbot_issue_new_cert.sh"
-CERT_NAME = "augerhandle-production"
+CERT_NAME = "augerhandle-prod384"
 DOMAIN = "augerhandle.net"
 
 
@@ -105,52 +105,17 @@ class TestCertbotSslWrapper(unittest.TestCase):
         self.assertIn("already exists", result.stderr)
         self.assertFalse(self.args_path.exists())
 
-    def test_issue_uses_production_dns_hooks_and_named_lineage(self) -> None:
-        self.environment["FAKE_CERTIFICATES_OUTPUT"] = (
-            "  Certificate Name: augerhandle.net\n"
-            "  Certificate Name: augerhandle.net-0001\n"
-            "  Certificate Name: augerhandle.net-0002\n"
-        )
-
+    def test_issue_command_is_not_supported(self) -> None:
         result = self._run("issue")
 
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(str(self.temp_path / "hooks.log"), result.stdout)
-        self.assertTrue((self.temp_path / "hooks.log").is_file())
-        args = self._certbot_args()
-        self.assertEqual(args[0], "certonly")
-        self.assertEqual(args[args.index("--cert-name") + 1], CERT_NAME)
-        self.assertEqual(
-            [
-                args[index + 1]
-                for index, value in enumerate(args[:-1])
-                if value == "-d"
-            ],
-            [DOMAIN, f"*.{DOMAIN}"],
-        )
-        self.assertIn("https://acme-v02.api.letsencrypt.org/directory", args)
-        self.assertIn("--manual-auth-hook", args)
-        self.assertIn("--manual-cleanup-hook", args)
-        self.assertIn("--deploy-hook", args)
-        self.assertNotIn("--dry-run", args)
-        self.assertNotIn("--force-renewal", args)
-
-    def test_issue_refuses_to_reuse_an_existing_lineage(self) -> None:
-        self.environment["FAKE_CERTIFICATES_OUTPUT"] = (
-            "  Certificate Name: augerhandle.net\n"
-            "  Certificate Name: augerhandle-production\n"
-        )
-
-        result = self._run("issue")
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("already exists", result.stderr)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Usage:", result.stderr)
         self.assertFalse(self.args_path.exists())
 
-    def test_issue_rejects_a_different_configured_domain(self) -> None:
+    def test_renew_rejects_a_different_configured_domain(self) -> None:
         self.environment["CPANEL_DOMAIN"] = "example.net"
 
-        result = self._run("issue")
+        result = self._run("renew")
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("CPANEL_DOMAIN must be", result.stderr)
@@ -162,6 +127,7 @@ class TestCertbotSslWrapper(unittest.TestCase):
             "  Certificate Name: augerhandle.net-0001\n"
             "  Certificate Name: augerhandle.net-0002\n"
             "  Certificate Name: augerhandle-production\n"
+            f"  Certificate Name: {CERT_NAME}\n"
         )
 
         result = self._run("renew")

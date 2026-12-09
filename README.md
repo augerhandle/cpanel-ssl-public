@@ -3,11 +3,14 @@
 Scripts for managing DNS-01 challenges with Certbot and installing the
 resulting SSL certificate on a cPanel virtual host.
 
-The production workflow currently manages one certificate:
+The active production certificate is:
 
-- Certbot lineage: `augerhandle-production`
+- Certbot lineage: `augerhandle-prod384` (P-384)
 - Certificate names: `augerhandle.net` and `*.augerhandle.net`
 - `CPANEL_DOMAIN` is used as both the DNS zone and the cPanel install target.
+
+The previous `augerhandle-production` lineage (P-256) remains available for
+rollback.
 
 ## Prerequisites
 
@@ -30,43 +33,34 @@ Set the following environment variables in the shell that will run the scripts:
 - `CPANEL_USER`
 - `CPANEL_TOKEN`
 - `CPANEL_DOMAIN` (currently must be `augerhandle.net`)
-- `CERTBOT_EMAIL` (required for first issuance)
+- `CERTBOT_EMAIL` (required for the staging integration test)
 
 Do not put credentials in this repository or commit them. If using `sudo`,
 ensure the required environment variables are available to the process (eg, using `sudo -E`).
 
 ## Production certificate workflow
 
-**These commands use the Let's Encrypt production service.** Issuance
+**These commands use the Let's Encrypt production service.** Renewal
 temporarily changes public DNS and, after success, the deploy hook installs the
-certificate on the configured cPanel domain. Back up the currently installed
-certificate and key before first issuance.
+certificate on the configured cPanel domain.
 
-From the project root:
-
-```sh
-./bin/certbot_ssl.sh issue
-```
-
-Use `issue` only to create the initial `augerhandle-production` lineage. The
-script refuses to issue if that lineage already exists.
-
-For a manual renewal check:
+For a manual renewal check from the project root:
 
 ```sh
-./bin/certbot_ssl.sh renew
+./bin/certbox_renew_ssl.sh renew
 ```
 
-This targets only `augerhandle-production`; it does not force renewal. Certbot
+This targets only `augerhandle-prod384`; it does not force renewal. Certbot
 decides whether the lineage is due. If it renews successfully, the deploy hook
-installs the renewed certificate. This project does not schedule renewals.
+installs the renewed certificate. The lineage must already exist, and its
+saved renewal configuration determines the key curve. This project does not
+schedule renewals.
 
-For a separate P-384 lineage, the one-off helper
-`sudo ./bin/certbot_issue_new_cert.sh augerhandle-prod384` uses Certbot's
-interactive manual DNS challenge. It requires one new lineage name and
-refuses to reuse an existing lineage. Add the requested TXT records and remove
-them after Certbot finishes. It does not install the certificate on cPanel, and
-the existing wrapper does not renew this new lineage.
+The one-off helper `sudo ./bin/certbot_issue_new_cert.sh NEW_LINEAGE_NAME`
+uses Certbot's interactive manual DNS challenge to issue a separate P-384
+lineage. It requires a new lineage name and refuses to reuse an existing one.
+Add the requested TXT records and remove them after Certbot finishes. The helper
+does not install the certificate on cPanel or configure automatic renewal.
 
 The wrapper prints the path for project hook and cPanel logs. By default, logs
 are written to:

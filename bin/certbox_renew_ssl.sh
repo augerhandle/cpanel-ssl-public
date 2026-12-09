@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
+#
+# Check the existing production lineage for renewal. If Certbot renews it,
+# the DNS hooks handle validation and the deploy hook installs it on cPanel.
+#
 set -euo pipefail
 
 DOMAIN="augerhandle.net"
-CERT_NAME="augerhandle-production"
+CERT_NAME="augerhandle-prod384"
 PRODUCTION_SERVER="https://acme-v02.api.letsencrypt.org/directory"
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -17,18 +21,17 @@ fi
 
 usage() {
     cat <<EOF
-Usage: bin/certbot_ssl.sh <issue|renew>
+Usage: bin/certbox_renew_ssl.sh renew
 
-  issue  Obtain the initial production certificate and install it.
   renew  Check only the '$CERT_NAME' lineage; install it if renewed.
 
 The certificate covers '$DOMAIN' and '*.$DOMAIN'. This wrapper always uses
 the production ACME server; it does not provide a staging or force-renew mode.
 CPANEL_HOST, CPANEL_USER, CPANEL_TOKEN, and CPANEL_DOMAIN are required.
-CERTBOT_EMAIL is required for 'issue'. CPANEL_DOMAIN is both the DNS zone and
-the cPanel vhost target. Project hook logs go to CPANEL_SSL_LOG_FILE or
-/var/log/letsencrypt/cpanel-ssl-hooks.log. If using sudo, preserve the
-CPANEL_* environment variables and CPANEL_SSL_LOG_FILE.
+CPANEL_DOMAIN is both the DNS zone and the cPanel vhost target. Project hook
+logs go to CPANEL_SSL_LOG_FILE or /var/log/letsencrypt/cpanel-ssl-hooks.log.
+If using sudo, preserve the CPANEL_* environment variables and
+CPANEL_SSL_LOG_FILE.
 EOF
 }
 
@@ -48,7 +51,7 @@ case "$COMMAND" in
         usage
         exit 0
         ;;
-    issue|renew)
+    renew)
         ;;
     *)
         usage >&2
@@ -62,10 +65,6 @@ esac
 [[ -n "${CPANEL_DOMAIN:-}" ]] || fail "CPANEL_DOMAIN is required"
 [[ "${CPANEL_DOMAIN%.}" == "$DOMAIN" ]] || \
     fail "CPANEL_DOMAIN must be '$DOMAIN' for this certificate"
-
-if [[ "$COMMAND" == "issue" ]]; then
-    [[ -n "${CERTBOT_EMAIL:-}" ]] || fail "CERTBOT_EMAIL is required for first issuance"
-fi
 
 command -v certbot >/dev/null 2>&1 || fail "Certbot was not found on PATH"
 command -v dig >/dev/null 2>&1 || fail "'dig' was not found on PATH; the auth hook needs it"
@@ -93,28 +92,8 @@ if printf '%s\n' "$certificate_list" | \
     lineage_exists=true
 fi
 
-if [[ "$COMMAND" == "issue" ]]; then
-    [[ "$lineage_exists" == false ]] || \
-        fail "Lineage '$CERT_NAME' already exists; use 'renew' instead"
-
-    exec certbot certonly \
-        --server "$PRODUCTION_SERVER" \
-        --authenticator manual \
-        --preferred-challenges dns \
-        --manual-auth-hook "$AUTH_HOOK" \
-        --manual-cleanup-hook "$CLEANUP_HOOK" \
-        --deploy-hook "$DEPLOY_HOOK" \
-        --cert-name "$CERT_NAME" \
-        --email "$CERTBOT_EMAIL" \
-        --no-eff-email \
-        --agree-tos \
-        --non-interactive \
-        -d "$DOMAIN" \
-        -d "*.$DOMAIN"
-fi
-
 [[ "$lineage_exists" == true ]] || \
-    fail "Lineage '$CERT_NAME' does not exist; run 'issue' first"
+    fail "Lineage '$CERT_NAME' does not exist; it must exist before renewal"
 
 exec certbot renew \
     --server "$PRODUCTION_SERVER" \

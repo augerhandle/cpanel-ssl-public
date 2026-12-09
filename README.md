@@ -1,5 +1,24 @@
 # cPanel SSL tools
 
+> **TODO: Test the hook Python environment change in layers**, without
+> immediately renewing the production certificate:
+>
+> 1. **Offline tests:** use fake Certbot to check that the wrapper passes all
+>    three hook commands with the intended `.venv` Python, including paths
+>    containing spaces. No network or DNS changes.
+> 2. **Import check:** the sudo command already run confirms that `.venv` can
+>    load all three hooks. It doesn't exercise their full behavior.
+> 3. **Optional staging test:** exercise the DNS hooks against real cPanel DNS
+>    and Let's Encrypt staging. This temporarily changes public DNS but doesn't
+>    install a certificate.
+> 4. **Later, a targeted dry-run renewal:** exercise Certbot's renewal path
+>    against staging. Deploy hooks are normally skipped during a dry run, so
+>    it wouldn't prove live installation.
+>
+> A normal renewal check while the certificate isn't due is less useful: it
+> may skip all hooks. Steps 1-2 can be completed entirely offline, leaving the
+> live tests for later.
+
 Scripts for managing DNS-01 challenges with Certbot and installing the
 resulting SSL certificate on a cPanel virtual host.
 

@@ -141,6 +141,18 @@ SAMPLE_PRIVATE_KEY = _key_pem(SAMPLE_LEAF_KEY)
 SAMPLE_INTERMEDIATE_1 = _certificate_pem(TEST_INTERMEDIATE_CERT)
 SAMPLE_INTERMEDIATE_2 = _certificate_pem(TEST_ROOT_CERT)
 
+SAMPLE_P384_KEY = ec.generate_private_key(ec.SECP384R1())
+SAMPLE_P384_CERT = _certificate_pem(
+    _build_leaf(
+        SAMPLE_P384_KEY,
+        TEST_INTERMEDIATE_CERT,
+        TEST_INTERMEDIATE_KEY,
+        ["example.com", "*.example.com"],
+    )
+)
+SAMPLE_P384_PRIVATE_KEY = _key_pem(SAMPLE_P384_KEY)
+SAMPLE_P384_OTHER_PRIVATE_KEY = _key_pem(ec.generate_private_key(ec.SECP384R1()))
+
 SAMPLE_DIRECT_KEY = ec.generate_private_key(ec.SECP256R1())
 SAMPLE_DIRECT_CERT = _certificate_pem(
     _build_leaf(SAMPLE_DIRECT_KEY, TEST_ROOT_CERT, TEST_ROOT_KEY, ["example.com"])

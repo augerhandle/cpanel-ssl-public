@@ -26,6 +26,9 @@ from tests.offline._ssl_fixtures import (
     SAMPLE_IP_ONLY_CERT,
     SAMPLE_LEAF_CERT,
     SAMPLE_NOT_YET_VALID_CERT,
+    SAMPLE_P384_CERT,
+    SAMPLE_P384_OTHER_PRIVATE_KEY,
+    SAMPLE_P384_PRIVATE_KEY,
     SAMPLE_PRIVATE_KEY,
     UNTRUSTED_ROOT_CERT,
     TEST_NOW,
@@ -68,6 +71,25 @@ class TestSslBundle(unittest.TestCase):
         self.assertEqual(bundle.cert, SAMPLE_LEAF_CERT)
         self.assertEqual(bundle.cabundle, SAMPLE_INTERMEDIATE_1)
         self.assertEqual(bundle.chain_count, 1)
+
+    def test_parse_pem_bundle_accepts_p384_certificate_and_matching_key(self) -> None:
+        bundle = parse_pem_bundle(
+            cert_pem=SAMPLE_P384_CERT,
+            key_pem=SAMPLE_P384_PRIVATE_KEY,
+            chain_pem=SAMPLE_INTERMEDIATE_1,
+        )
+        self.assertEqual(bundle.cert, SAMPLE_P384_CERT)
+        self.assertEqual(bundle.key, SAMPLE_P384_PRIVATE_KEY)
+        self.assertEqual(bundle.dns_names, ("example.com", "*.example.com"))
+
+    def test_parse_pem_bundle_rejects_mismatched_p384_private_key(self) -> None:
+        with redirect_stderr(io.StringIO()):
+            with self.assertRaisesRegex(ValueError, "does not match the leaf certificate"):
+                parse_pem_bundle(
+                    cert_pem=SAMPLE_P384_CERT,
+                    key_pem=SAMPLE_P384_OTHER_PRIVATE_KEY,
+                    chain_pem=SAMPLE_INTERMEDIATE_1,
+                )
 
     def test_parse_pem_bundle_rejects_mismatched_private_key(self) -> None:
         with redirect_stderr(io.StringIO()):
